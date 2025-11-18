@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mã QR Check-in của bạn</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
+    <style>
+        /* Import Google Fonts */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+        /* CSS Variables */
+        :root {
+            --primary-blue: #3b82f6;
+            --primary-purple: #8b5cf6;
+            --success-green: #10b981;
+            --danger-red: #ef4444;
+            --warning-yellow: #f59e0b;
+            --dark-text: #1f2937;
+            --gray-text: #6b7280;
+            --light-bg: #f9fafb;
+            --border-color: #e5e7eb;
+            --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            --hover-shadow: 0 15px 40px rgba(0, 0, 0, 0.12);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .qr-card {
+            background: white;
+            border-radius: 2rem;
+            padding: 3rem;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+            position: relative;
+            overflow: hidden;
+            animation: slideUp 0.6s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .qr-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 6px;
+            background: linear-gradient(90deg, var(--primary-purple) 0%, var(--primary-blue) 100%);
+        }
+
+        .success-icon {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 2rem;
+            background: linear-gradient(135deg, var(--success-green) 0%, #059669 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 30px rgba(16, 185, 129, 0.3);
+            animation: scaleIn 0.5s ease 0.3s both;
+        }
+
+        @keyframes scaleIn {
+            from {
+                transform: scale(0);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .checkmark {
+            width: 40px;
+            height: 40px;
+            stroke: white;
+            stroke-width: 3;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            animation: drawCheck 0.8s ease 0.6s both;
+        }
+
+        @keyframes drawCheck {
+            from {
+                stroke-dasharray: 100;
+                stroke-dashoffset: 100;
+            }
+            to {
+                stroke-dasharray: 100;
+                stroke-dashoffset: 0;
+            }
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            text-align: center;
+            background: linear-gradient(135deg, var(--primary-purple) 0%, var(--primary-blue) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.75rem;
+            animation: fadeIn 0.5s ease 0.4s both;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--gray-text);
+            font-size: 1rem;
+            margin-bottom: 2.5rem;
+            animation: fadeIn 0.5s ease 0.5s both;
+        }
+
+        .qr-wrapper {
+            position: relative;
+            padding: 2rem;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.05) 0%, rgba(59, 130, 246, 0.05) 100%);
+            border-radius: 1.5rem;
+            margin-bottom: 2rem;
+            animation: fadeIn 0.5s ease 0.6s both;
+        }
+
+        .qr-frame {
+            position: relative;
+            width: fit-content;
+            margin: 0 auto;
+            padding: 1.5rem;
+            background: white;
+            border-radius: 1.25rem;
+            box-shadow: 0 10px 40px rgba(139, 92, 246, 0.2);
+        }
+
+        .qr-frame::before,
+        .qr-frame::after {
+            content: '';
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--primary-purple);
+        }
+
+        .qr-frame::before {
+            top: 0;
+            left: 0;
+            border-right: none;
+            border-bottom: none;
+            border-radius: 1rem 0 0 0;
+        }
+
+        .qr-frame::after {
+            bottom: 0;
+            right: 0;
+            border-left: none;
+            border-top: none;
+            border-radius: 0 0 1rem 0;
+        }
+
+        .corner-tl, .corner-br {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--primary-purple);
+        }
+
+        .corner-tl {
+            top: 0;
+            right: 0;
+            border-left: none;
+            border-bottom: none;
+            border-radius: 0 1rem 0 0;
+        }
+
+        .corner-br {
+            bottom: 0;
+            left: 0;
+            border-right: none;
+            border-top: none;
+            border-radius: 0 0 0 1rem;
+        }
+
+        #qrcode-canvas {
+            display: block;
+            animation: qrAppear 0.6s ease 0.8s both;
+        }
+
+        @keyframes qrAppear {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .scan-animation {
+            position: absolute;
+            top: 1.5rem;
+            left: 1.5rem;
+            right: 1.5rem;
+            height: 3px;
+            background: linear-gradient(90deg, 
+                transparent 0%, 
+                var(--primary-purple) 50%, 
+                transparent 100%);
+            opacity: 0.6;
+            animation: scan 2s ease-in-out infinite;
+        }
+
+        @keyframes scan {
+            0%, 100% {
+                transform: translateY(0);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.6;
+            }
+            50% {
+                transform: translateY(256px);
+                opacity: 0.6;
+            }
+            90% {
+                opacity: 0;
+            }
+        }
+
+        .info-box {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border: 2px solid var(--warning-yellow);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            margin-bottom: 2rem;
+            text-align: center;
+            animation: fadeIn 0.5s ease 0.7s both;
+        }
+
+        .info-box p {
+            color: #92400e;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin: 0;
+        }
+
+        .info-box .icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .button-group {
+            display: grid;
+            gap: 1rem;
+            animation: fadeIn 0.5s ease 0.8s both;
+        }
+
+        button {
+            background: linear-gradient(135deg, var(--primary-purple) 0%, var(--primary-blue) 100%);
+            color: white;
+            padding: 1.125rem 2rem;
+            border: none;
+            border-radius: 0.75rem;
+            font-size: 1.0625rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+            font-family: inherit;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        button:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(139, 92, 246, 0.4);
+        }
+
+        button:active {
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--success-green) 0%, #059669 100%);
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4);
+        }
+
+        .features {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-top: 2rem;
+            animation: fadeIn 0.5s ease 0.9s both;
+        }
+
+        .feature-item {
+            text-align: center;
+            padding: 1rem;
+            background: var(--light-bg);
+            border-radius: 0.75rem;
+            transition: all 0.3s ease;
+        }
+
+        .feature-item:hover {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(59, 130, 246, 0.1) 100%);
+            transform: translateY(-3px);
+        }
+
+        .feature-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .feature-text {
+            font-size: 0.75rem;
+            color: var(--gray-text);
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 1rem;
+            }
+
+            .qr-card {
+                padding: 2rem 1.5rem;
+                border-radius: 1.5rem;
+            }
+
+            h1 {
+                font-size: 1.5rem;
+            }
+
+            .subtitle {
+                font-size: 0.9rem;
+            }
+
+            .success-icon {
+                width: 60px;
+                height: 60px;
+            }
+
+            .checkmark {
+                width: 30px;
+                height: 30px;
+            }
+
+            .qr-wrapper {
+                padding: 1.5rem;
+            }
+
+            .qr-frame {
+                padding: 1rem;
+            }
+
+            .features {
+                grid-template-columns: 1fr;
+                gap: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="qr-card">
+            <div class="success-icon">
+                <svg class="checkmark" viewBox="0 0 50 50">
+                    <path d="M10 25 L20 35 L40 15" />
+                </svg>
+            </div>
+
+            <h1>Xác nhận thành công!</h1>
+            <p class="subtitle">Vui lòng xuất trình mã QR này tại quầy check-in</p>
+
+            <div class="qr-wrapper">
+                <div class="qr-frame">
+                    <div class="corner-tl"></div>
+                    <div class="corner-br"></div>
+                    <canvas id="qrcode-canvas"></canvas>
+                    <div class="scan-animation"></div>
+                </div>
+            </div>
+
+            <div class="info-box">
+                <div class="icon">📱</div>
+                <p>Lưu ý: Hãy chụp màn hình hoặc tải mã QR về để dễ dàng check-in</p>
+            </div>
+
+            <div class="button-group">
+                <button id="save-qr-btn" class="btn-secondary">💾 Tải mã QR xuống</button>
+                <button id="share-btn">📤 Chia sẻ</button>
+            </div>
+
+            <div class="features">
+                <div class="feature-item">
+                    <div class="feature-icon">⚡</div>
+                    <div class="feature-text">Check-in nhanh</div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">🔒</div>
+                    <div class="feature-text">An toàn bảo mật</div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">✨</div>
+                    <div class="feature-text">Dễ sử dụng</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const qrCode = urlParams.get('qr');
+
+        window.onload = function() {
+            if (qrCode) {
+                QRCode.toCanvas(document.getElementById('qrcode-canvas'), qrCode, { 
+                    width: 256,
+                    margin: 2,
+                    color: {
+                        dark: '#1f2937',
+                        light: '#ffffff'
+                    }
+                }, function (error) {
+                    if (error) console.error(error);
+                });
+            } else {
+                document.querySelector('.qr-card').innerHTML = `
+                    <div class="success-icon" style="background: linear-gradient(135deg, var(--danger-red) 0%, #dc2626 100%);">
+                        <svg class="checkmark" viewBox="0 0 50 50" style="stroke: white;">
+                            <path d="M15 15 L35 35 M35 15 L15 35" />
+                        </svg>
+                    </div>
+                    <h1 style="background: linear-gradient(135deg, var(--danger-red) 0%, #dc2626 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Lỗi!</h1>
+                    <p class="subtitle">Không tìm thấy mã QR. Vui lòng thử lại.</p>
+                `;
+            }
+        };
+
+        document.getElementById('save-qr-btn').addEventListener('click', function() {
+            const canvas = document.getElementById('qrcode-canvas');
+            const link = document.createElement('a');
+            link.download = `QRCode-Checkin-${Date.now()}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        });
+
+        document.getElementById('share-btn').addEventListener('click', function() {
+            const canvas = document.getElementById('qrcode-canvas');
+            canvas.toBlob(function(blob) {
+                if (navigator.share) {
+                    const file = new File([blob], 'qrcode.png', { type: 'image/png' });
+                    navigator.share({
+                        title: 'Mã QR Check-in',
+                        text: 'Mã QR check-in sự kiện của tôi',
+                        files: [file]
+                    }).catch(err => console.log('Error sharing:', err));
+                } else {
+                    alert('Trình duyệt không hỗ trợ tính năng chia sẻ. Vui lòng tải mã QR xuống.');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

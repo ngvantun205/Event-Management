@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang Quản trị Sự kiện</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header><h1>Dashboard Quản trị Sự kiện</h1></header>
+        <section class="card">
+            <h2>Tổng quan sự kiện</h2>
+            <div class="dashboard-grid">
+                <div class="stat-box stat-total"><h3>Tổng khách mời</h3><p id="total-guests">0</p></div>
+                <div class="stat-box stat-accepted"><h3>Đồng ý</h3><p id="accepted-rsvp">0</p></div>
+                <div class="stat-box stat-declined"><h3>Từ chối</h3><p id="declined-rsvp">0</p></div>
+                <div class="stat-box stat-checked-in"><h3>Đã Check-in</h3><p id="checked-in">0</p></div>
+            </div>
+            <div class="chart-container"><canvas id="rsvpChart"></canvas></div>
+        </section>
+        <section class="card">
+            <h2>Thêm khách mời & Gửi thư mời</h2>
+            <form id="add-guest-form">
+                <input type="text" id="full_name" placeholder="Họ và tên (*)" required>
+                <input type="email" id="email" placeholder="Email (*)" required>
+                <input type="text" id="position" placeholder="Chức vụ">
+                <input type="text" id="organization" placeholder="Tổ chức">
+                <input type="text" id="phone" placeholder="Số điện thoại (*)" class="form-full-width" required>
+                <button type="submit" id="add-guest-btn">Thêm & Gửi mời</button>
+            </form>
+        </section>
+        <section class="card">
+            <h2>Danh sách khách mời</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Họ tên</th><th>Email</th><th>Trạng thái RSVP</th><th>Check-in</th><th>Link RSVP</th>
+                    </tr>
+                </thead>
+                <tbody id="guest-list-body"></tbody>
+            </table>
+        </section>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000';
+        let rsvpChart = null;
+
+        function updateDashboard(summary) {
+            document.getElementById('total-guests').textContent = summary.total_guests;
+            document.getElementById('accepted-rsvp').textContent = summary.accepted_rsvp;
+            document.getElementById('declined-rsvp').textContent = summary.declined_rsvp;
+            document.getElementById('checked-in').textContent = summary.checked_in;
+            const ctx = document.getElementById('rsvpChart').getContext('2d');
+            const chartData = {
+                labels: ['Đồng ý', 'Từ chối', 'Chưa phản hồi'],
+                datasets: [{
+                    label: 'Trạng thái phản hồi',
+                    data: [
+                        summary.accepted_rsvp,
+                        summary.declined_rsvp,
+                        summary.total_guests - summary.accepted_rsvp - summary.declined_rsvp
+                    ],
+                    backgroundColor: ['rgba(25, 135, 84, 0.7)', 'rgba(220, 53, 69, 0.7)', 'rgba(108, 117, 125, 0.7)'],
+                    borderColor: ['rgba(25, 135, 84, 1)', 'rgba(220, 53, 69, 1)', 'rgba(108, 117, 125, 1)'],
+                    borderWidth: 1
+                }]
+            };
+            if (rsvpChart) {
+                rsvpChart.destroy();
+            }
+            rsvpChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: chartData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: true, text: 'Tỷ lệ phản hồi của khách mời' }
+                    }
+                }
+            });
+        }
+        
+        async function fetchSummary() {
+            try {
+                const response = await fetch(`${API_URL}/reports/summary`);
+                const summary = await response.json();
+                updateDashboard(summary);
+            } catch (error) {
+                console.error("Lỗi lấy dữ liệu tổng quan:", error);
+            }
+        }
+
+        async function fetchInvitations() {
+            try {
+                const response = await fetch(`${API_URL}/invitations/`);
+                const invitations = await response.json();
+                const guestListBody = document.getElementById('guest-list-body');
+                guestListBody.innerHTML = '';
+                invitations.forEach(inv => {
+                    const row = document.createElement('tr');
+                    const checkinStatus = inv.checkin_time ? new Date(inv.checkin_time).toLocaleString('vi-VN') : 'Chưa check-in';
+                    row.innerHTML = `
+                        <td>${inv.guest.full_name}</td>
+                        <td>${inv.guest.email}</td>
+                        <td>${inv.rsvp_status}</td>
+                        <td>${checkinStatus}</td>
+                        <td><a href="rsvp.html?qr=${inv.qr_code}" target="_blank">Link</a></td>
+                    `;
+                    guestListBody.appendChild(row);
+                });
+            } catch (error) { console.error("Lỗi tải danh sách khách mời:", error); }
+        }
+
+        document.getElementById('add-guest-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const addBtn = document.getElementById('add-guest-btn');
+            addBtn.disabled = true; addBtn.textContent = 'Đang gửi...';
+            
+            const guestData = {
+                full_name: document.getElementById('full_name').value,
+                email: document.getElementById('email').value,
+                position: document.getElementById('position').value,
+                organization: document.getElementById('organization').value,
+                phone: document.getElementById('phone').value,
+            };
+
+            try {
+                const response = await fetch(`${API_URL}/guests/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(guestData)
+                });
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || 'Failed to add guest');
+                }
+                alert('Thêm và gửi lời mời thành công!');
+                this.reset();
+                loadAllData();
+            } catch (error) {
+                alert(`Lỗi: ${error.message}`);
+            } finally {
+                addBtn.disabled = false; addBtn.textContent = 'Thêm & Gửi mời';
+            }
+        });
+
+        function loadAllData() { fetchSummary(); fetchInvitations(); }
+        window.onload = loadAllData;
+    </script>
+</body>
+</html>

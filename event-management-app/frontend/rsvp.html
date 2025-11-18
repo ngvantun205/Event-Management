@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xác nhận tham dự sự kiện</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
+</head>
+<body>
+    <div class="container rsvp-container">
+        <div id="invitation-card">
+            <!-- Header with event info -->
+            <div style="text-align: center; padding: 2rem 0; border-bottom: 2px solid #e5e7eb; margin-bottom: 2rem;">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">🎉</div>
+                <h1>Thiệp mời Sự kiện</h1>
+                <p style="color: #6b7280; font-size: 1.125rem; margin-top: 0.5rem;">Lễ kỷ niệm 15 năm Công ty A</p>
+                <p style="color: #8b5cf6; font-weight: 600; margin-top: 0.75rem;">📅 Ngày 20/11/2025 | ⏰ 18:00</p>
+            </div>
+
+            <!-- Guest information -->
+            <div style="background: linear-gradient(135deg, #f0f9ff 0%, #e0e7ff 100%); padding: 2rem; border-radius: 1rem; margin-bottom: 2rem; border: 2px solid #ddd6fe;">
+                <h2 id="guest-name" style="font-size: 1.75rem; margin-bottom: 1rem; text-align: center;">Trân trọng kính mời: ...</h2>
+                <div style="display: grid; gap: 0.75rem; color: #4b5563;">
+                    <p style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="font-weight: 700; min-width: 100px;">💼 Chức vụ:</span>
+                        <span id="guest-position" style="color: #1f2937;">...</span>
+                    </p>
+                    <p style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="font-weight: 700; min-width: 100px;">🏢 Tổ chức:</span>
+                        <span id="guest-organization" style="color: #1f2937;">...</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- RSVP Section -->
+            <div id="rsvp-section">
+                <p style="text-align: center; font-size: 1.125rem; font-weight: 600; color: #1f2937; margin-bottom: 1.5rem;">
+                    💌 Vui lòng xác nhận tham dự:
+                </p>
+                <div class="rsvp-buttons">
+                    <button class="accept" id="accept-btn" style="font-size: 1.0625rem;">
+                        ✓ Đồng ý tham gia
+                    </button>
+                    <button class="decline" id="decline-btn" style="font-size: 1.0625rem;">
+                        ✗ Từ chối
+                    </button>
+                </div>
+            </div>
+
+            <!-- QR Code Section (hidden initially) -->
+            <div id="qr-section" style="display:none;">
+                <div style="text-align: center; margin-bottom: 2rem;">
+                    <div style="display: inline-block; padding: 1rem 2rem; background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); border-radius: 1rem; border: 2px solid #10b981;">
+                        <h2 style="color: #065f46; font-size: 1.75rem; margin-bottom: 0.5rem;">✅ Xác nhận thành công!</h2>
+                        <p style="color: #047857; font-weight: 600;">Cảm ơn bạn đã xác nhận tham dự</p>
+                    </div>
+                </div>
+
+                <div style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 1.5rem; border-radius: 1rem; margin-bottom: 2rem; text-align: center; border: 2px solid #f59e0b;">
+                    <h3 style="color: #92400e; margin-bottom: 0.75rem; font-size: 1.25rem;">🎫 Mã mời của bạn</h3>
+                    <p id="human-code" style="font-size: 2rem; font-weight: 800; color: #dc2626;">...</p>
+                    <p style="color: #92400e; font-size: 0.9375rem; margin-top: 0.5rem;">Vui lòng ghi nhớ mã này để check-in</p>
+                </div>
+
+                <div style="background: #f9fafb; padding: 2rem; border-radius: 1rem; text-align: center;">
+                    <p style="font-weight: 600; color: #4b5563; margin-bottom: 1rem;">📱 Quét mã QR để check-in tại sự kiện</p>
+                    <div style="display: inline-block; padding: 1rem; background: white; border-radius: 1rem; box-shadow: 0 4px 20px rgba(0,0,0,0.1);">
+                        <canvas id="qrcode-canvas"></canvas>
+                    </div>
+                </div>
+
+                <button id="save-qr-btn" style="width: 100%; margin-top: 1.5rem; font-size: 1.0625rem;">
+                    💾 Lưu mã QR về máy
+                </button>
+            </div>
+
+            <!-- Status Message Container -->
+            <div id="status-message-container"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000';
+        const urlParams = new URLSearchParams(window.location.search);
+        const qrCode = urlParams.get('qr');
+
+        const rsvpSection = document.getElementById('rsvp-section');
+        const qrSection = document.getElementById('qr-section');
+        const statusContainer = document.getElementById('status-message-container');
+
+        function showStatusMessage(message, type) {
+            statusContainer.innerHTML = `<p class="status-message status-${type}" style="animation: slideIn 0.5s ease;">${message}</p>`;
+        }
+        
+        function displayQrCode(invitation) {
+            rsvpSection.style.display = 'none';
+            qrSection.style.display = 'block';
+            
+            // Smooth scroll to QR section
+            qrSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            // Hiển thị mã mời dạng text
+            document.getElementById('human-code').textContent = invitation.human_readable_code;
+
+            // Tạo QR code
+            const canvas = document.getElementById('qrcode-canvas');
+            QRCode.toCanvas(canvas, invitation.qr_code, { 
+                width: 256,
+                margin: 2,
+                color: {
+                    dark: '#1f2937',
+                    light: '#ffffff'
+                }
+            }, function (error) {
+                if (error) console.error("Lỗi tạo QR:", error);
+            });
+
+            // Xử lý nút lưu QR
+            document.getElementById('save-qr-btn').addEventListener('click', function() {
+                const link = document.createElement('a');
+                link.download = `QRCode-${invitation.human_readable_code}.png`;
+                link.href = canvas.toDataURL("image/png");
+                link.click();
+            });
+        }
+
+        async function handleRsvp(status) {
+            const acceptBtn = document.getElementById('accept-btn');
+            const declineBtn = document.getElementById('decline-btn');
+            
+            // Disable buttons
+            acceptBtn.disabled = true;
+            declineBtn.disabled = true;
+            acceptBtn.style.opacity = '0.6';
+            declineBtn.style.opacity = '0.6';
+            
+            try {
+                const response = await fetch(`${API_URL}/rsvp/${qrCode}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: status })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Có lỗi xảy ra khi xử lý yêu cầu');
+                }
+                
+                const invitation = await response.json();
+
+                if (status === 'Đồng ý') {
+                    displayQrCode(invitation);
+                } else {
+                    rsvpSection.style.display = 'none';
+                    showStatusMessage('🙏 Cảm ơn bạn đã phản hồi. Chúng tôi rất tiếc khi bạn không thể tham dự.', 'warning');
+                }
+            } catch (error) {
+                showStatusMessage('❌ ' + error.message, 'error');
+                // Re-enable buttons on error
+                acceptBtn.disabled = false;
+                declineBtn.disabled = false;
+                acceptBtn.style.opacity = '1';
+                declineBtn.style.opacity = '1';
+            }
+        }
+        
+        document.getElementById('accept-btn').addEventListener('click', () => handleRsvp('Đồng ý'));
+        document.getElementById('decline-btn').addEventListener('click', () => handleRsvp('Từ chối'));
+
+        async function fetchInvitation() {
+            if (!qrCode) {
+                document.getElementById('invitation-card').innerHTML = `
+                    <div style="text-align: center; padding: 3rem;">
+                        <div style="font-size: 4rem; margin-bottom: 1rem;">❌</div>
+                        <h1 style="color: #ef4444;">Lỗi</h1>
+                        <p class="status-message status-error">Không tìm thấy mã mời. Vui lòng kiểm tra lại link.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/invitation/${qrCode}`);
+                if (!response.ok) throw new Error('Thư mời không hợp lệ hoặc đã hết hạn.');
+                
+                const invitation = await response.json();
+                
+                // Cập nhật thông tin khách
+                document.getElementById('guest-name').textContent = `Trân trọng kính mời: ${invitation.guest.full_name}`;
+                document.getElementById('guest-position').textContent = invitation.guest.position || 'Không có thông tin';
+                document.getElementById('guest-organization').textContent = invitation.guest.organization || 'Không có thông tin';
+
+                // Kiểm tra trạng thái RSVP
+                if (invitation.rsvp_status !== 'Chưa phản hồi') {
+                    rsvpSection.style.display = 'none';
+                    
+                    if (invitation.rsvp_status === 'Đồng ý') {
+                        displayQrCode(invitation);
+                    } else {
+                        showStatusMessage(`ℹ️ Bạn đã phản hồi là: <strong>${invitation.rsvp_status}</strong>`, 'warning');
+                    }
+                }
+            } catch (error) {
+                document.getElementById('invitation-card').innerHTML = `
+                    <div style="text-align: center; padding: 3rem;">
+                        <div style="font-size: 4rem; margin-bottom: 1rem;">⚠️</div>
+                        <h1 style="color: #ef4444;">Lỗi</h1>
+                        <p class="status-message status-error">${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        window.onload = fetchInvitation;
+    </script>
+</body>
+</html>

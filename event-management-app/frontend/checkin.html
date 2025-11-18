@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Check-in Khách mời</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+    <div class="container checkin-container">
+        <header>
+            <h1>📱 Check-in Khách mời</h1>
+            <p style="color: #6b7280; font-size: 1.125rem; margin-top: 0.5rem;">Quét QR hoặc nhập mã để check-in</p>
+        </header>
+
+        <main>
+            <div id="checkin-result"></div>
+
+            <!-- Quét QR bằng camera -->
+            <div class="card checkin-method">
+                <p><strong>📷</strong> Hướng camera vào mã QR</p>
+                <div id="camera-view"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000';
+        const resultDiv = document.getElementById('checkin-result');
+        let isProcessing = false;
+
+        async function performCheckin(identifier) {
+            if (isProcessing) return;
+            isProcessing = true;
+            
+            // Scroll to result area
+            resultDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            
+            resultDiv.innerHTML = '<div class="card" style="text-align: center; padding: 2rem;"><p style="font-size: 1.25rem; color: #8b5cf6;">⏳ Đang xử lý...</p></div>';
+
+            try {
+                const response = await fetch(`${API_URL}/checkin/${identifier}`, { method: 'POST' });
+                const data = await response.json();
+                
+                let statusClass = 'status-error';
+                let icon = '❌';
+                
+                if (data.status === 'success') {
+                    statusClass = 'status-success';
+                    icon = '✅';
+                } else if (data.status === 'already_checked_in') {
+                    statusClass = 'status-warning';
+                    icon = '⚠️';
+                }
+                
+                let guestInfoHtml = '';
+                if (data.guest_info) {
+                    guestInfoHtml = `
+                        <div style="margin-top: 1.5rem; padding: 1.5rem; background: rgba(255,255,255,0.9); border-radius: 1rem; text-align: left;">
+                            <h3 style="font-size: 1.5rem; color: #1f2937; margin-bottom: 1rem;">👤 ${data.guest_info.full_name}</h3>
+                            <p style="color: #6b7280; margin-bottom: 0.5rem;"><strong>📧 Email:</strong> ${data.guest_info.email || 'N/A'}</p>
+                            <p style="color: #6b7280; margin-bottom: 0.5rem;"><strong>🏢 Tổ chức:</strong> ${data.guest_info.organization || 'N/A'}</p>
+                            <p style="color: #6b7280;"><strong>💼 Chức vụ:</strong> ${data.guest_info.position || 'N/A'}</p>
+                        </div>
+                    `;
+                }
+                
+                resultDiv.innerHTML = `
+                    <div class="card status-message ${statusClass}" style="animation: slideIn 0.5s ease;">
+                        <h2 style="font-size: 2rem; margin-bottom: 1rem;">${icon} ${data.message.toUpperCase()}</h2>
+                        ${guestInfoHtml}
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="card status-message status-error" style="animation: slideIn 0.5s ease;">
+                        <h2 style="font-size: 2rem;">❌ LỖI HỆ THỐNG</h2>
+                        <p style="margin-top: 1rem; color: #991b1b;">${error.message}</p>
+                    </div>
+                `;
+            } finally {
+                setTimeout(() => { 
+                    isProcessing = false; 
+                    resultDiv.innerHTML = ''; 
+                }, 7000);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Khởi động camera
+            const html5QrCode = new Html5Qrcode("camera-view");
+            const config = { 
+                fps: 10, 
+                qrbox: { width: 250, height: 250 },
+                aspectRatio: 1.0
+            };
+            
+            html5QrCode.start(
+                { facingMode: "environment" }, 
+                config, 
+                (decodedText) => {
+                    performCheckin(decodedText);
+                }, 
+                (errorMessage) => {
+                    // Ignore errors
+                }
+            ).catch(err => { 
+                console.error("Không thể khởi động camera.", err);
+                document.getElementById('camera-view').innerHTML = `
+                    <div style="padding: 2rem; text-align: center; background: #fee2e2; color: #991b1b; border-radius: 0.75rem;">
+                        <p style="font-weight: 600;">❌ Không thể truy cập camera</p>
+                        <p style="font-size: 0.875rem; margin-top: 0.5rem;">Vui lòng cho phép truy cập camera hoặc sử dụng cách khác</p>
+                    </div>
+                `;
+            });
+        });
+    </script>
+</body>
+</html>
